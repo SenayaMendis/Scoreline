@@ -1,0 +1,125 @@
+
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import * as Keychain from 'react-native-keychain';
+
+const TOKEN_SERVICE = 'scoreline-auth';
+
+export interface AuthUser {
+    id: number;
+    username: string;
+    firstName: string;
+    lastName: string;
+}
+
+interface AuthState {
+    token: string | null;
+    user: AuthUser | null;
+    loading: boolean;
+    error: string | null;
+}
+
+const initialState: AuthState = {
+    token: null,
+    user: null,
+    loading: false,
+    error: null,
+};
+
+export const loginUser = createAsyncThunk<
+    { token: string; user: AuthUser },
+    { username: string; password: string },
+    { rejectValue: string }
+>(
+    'auth/login',
+    async (credentials, { rejectWithValue }) => {
+        try {
+            const response = await fetch(
+                'https://dummyjson.com/auth/login',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        username: credentials.username,
+                        password: credentials.password,
+                        expiresInMins: 60,
+                    }),
+                },
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                return rejectWithValue(data.message || 'Login failed.');
+            }
+
+            const token = data.accessToken || data.token;
+
+            if (!token) {
+                return rejectWithValue('Authentication token was not received.');
+            }
+
+            await Keychain.setGenericPassword(
+                data.username,
+                token,
+                { service: TOKEN_SERVICE },
+            );
+
+            return {
+                token,
+                user: {
+                    id: data.id,
+                    username: data.username,
+                    firstName: data.firstName,
+                    lastName: data.lastName,
+                },
+            };
+        } catch {
+            return rejectWithValue(
+                'Unable to connect. Please check your internet connection.',
+            );
+        }
+    },
+);
+
+const authSlice = createSlice({
+    name: 'auth',
+    initialState,
+    reducers: {
+        setSession: (state, action) => {
+            state.token = action.payload;
+        },
+        logout: (state) => {
+            state.token = null;
+            state.user = null;
+            state.error = null;
+        },
+        clearAuthError: (state) => {
+            state.error = null;
+        },
+    },
+    extraReducers: (builder) => {
+        builder
+            .addCase(loginUser.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(loginUser.fulfilled, (state, action) => {
+                state.loading = false;
+                state.token = action.payload.token;
+                state.user = action.payload.user;
+            })
+            .addCase(loginUser.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload || 'Login failed.';
+            });
+    },
+});
+
+export const { setSession, logout, clearAuthError } =
+    authSlice.actions;
+
+export default authSlice.reducer;
+
+export { TOKEN_SERVICE };
