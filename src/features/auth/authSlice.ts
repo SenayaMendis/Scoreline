@@ -1,3 +1,4 @@
+
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import * as Keychain from 'react-native-keychain';
 
@@ -24,6 +25,7 @@ const initialState: AuthState = {
     error: null,
 };
 
+// Login using DummyJSON.
 export const loginUser = createAsyncThunk<
     { token: string; user: AuthUser },
     { username: string; password: string },
@@ -84,6 +86,49 @@ export const loginUser = createAsyncThunk<
     },
 );
 
+// Simulated registration using DummyJSON.
+export const registerUser = createAsyncThunk<
+    void,
+    {
+        firstName: string;
+        lastName: string;
+        email: string;
+        username: string;
+        password: string;
+    },
+    { rejectValue: string }
+>(
+    'auth/register',
+    async (userDetails, { rejectWithValue }) => {
+        try {
+            const response = await fetch(
+                'https://dummyjson.com/users/add',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(userDetails),
+                },
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                return rejectWithValue(
+                    data.message || 'Registration failed.',
+                );
+            }
+
+            return;
+        } catch {
+            return rejectWithValue(
+                'Unable to connect. Please check your internet connection.',
+            );
+        }
+    },
+);
+
 // Removes the saved login token from secure device storage.
 export const logoutUser = createAsyncThunk<
     void,
@@ -122,6 +167,7 @@ const authSlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
+            // Login
             .addCase(loginUser.pending, (state) => {
                 state.loading = true;
                 state.error = null;
@@ -135,6 +181,21 @@ const authSlice = createSlice({
                 state.loading = false;
                 state.error = action.payload || 'Login failed.';
             })
+
+            // Registration
+            .addCase(registerUser.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(registerUser.fulfilled, (state) => {
+                state.loading = false;
+            })
+            .addCase(registerUser.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload || 'Registration failed.';
+            })
+
+            // Logout
             .addCase(logoutUser.pending, (state) => {
                 state.error = null;
             })

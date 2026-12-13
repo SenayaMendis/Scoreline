@@ -9,41 +9,100 @@ import {
     Alert,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import { useAppDispatch } from '../../app/hooks';
+import { registerUser } from './authSlice';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Register'>;
 
 export default function RegisterScreen({ navigation }: Props) {
+    const dispatch = useAppDispatch();
+
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
+    const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [submitting, setSubmitting] = useState(false);
 
-    const handleRegister = () => {
-        if (!name.trim() || !email.trim() || !password.trim()) {
-            Alert.alert('Missing information', 'Please complete all fields.');
-            return;
-        }
-
-        if (!email.includes('@') || password.length < 6) {
+    const handleRegister = async () => {
+        if (
+            !name.trim() ||
+            !email.trim() ||
+            !username.trim() ||
+            !password.trim()
+        ) {
             Alert.alert(
-                'Invalid information',
-                'Enter a valid email and a password with at least 6 characters.',
+                'Missing information',
+                'Please complete all fields.',
             );
             return;
         }
 
-        Alert.alert(
-            'Registration demo',
-            'Registration is simulated for this assignment. Please use the demo login credentials on the sign-in screen.',
-            [{ text: 'Continue', onPress: () => navigation.navigate('Login') }],
-        );
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailPattern.test(email.trim())) {
+            Alert.alert(
+                'Invalid email',
+                'Please enter a valid email address.',
+            );
+            return;
+        }
+
+        if (password.length < 6) {
+            Alert.alert(
+                'Invalid password',
+                'Password must contain at least 6 characters.',
+            );
+            return;
+        }
+
+        const nameParts = name.trim().split(/\s+/);
+
+        setSubmitting(true);
+
+        try {
+            await dispatch(
+                registerUser({
+                    firstName: nameParts[0],
+                    lastName: nameParts.slice(1).join(' ') || 'User',
+                    email: email.trim().toLowerCase(),
+                    username: username.trim(),
+                    password,
+                }),
+            ).unwrap();
+
+            Alert.alert(
+                'Registration successful',
+                'Your registration request was successful. Please use a supported DummyJSON demo account to sign in.',
+                [
+                    {
+                        text: 'Continue',
+                        onPress: () => navigation.navigate('Login'),
+                    },
+                ],
+            );
+        } catch (error) {
+            Alert.alert(
+                'Registration failed',
+                typeof error === 'string'
+                    ? error
+                    : 'Unable to register. Please try again.',
+            );
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (
         <View style={styles.container}>
             <Text style={styles.logo}>SCORELINE</Text>
+
             <Text style={styles.heading}>Create Account</Text>
-            <Text style={styles.subtitle}>Join the Scoreline community.</Text>
+
+            <Text style={styles.subtitle}>
+                Join the Scoreline community.
+            </Text>
 
             <TextInput
                 style={styles.input}
@@ -51,6 +110,7 @@ export default function RegisterScreen({ navigation }: Props) {
                 placeholderTextColor="#9299A8"
                 value={name}
                 onChangeText={setName}
+                autoCapitalize="words"
             />
 
             <TextInput
@@ -61,6 +121,17 @@ export default function RegisterScreen({ navigation }: Props) {
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
+            />
+
+            <TextInput
+                style={styles.input}
+                placeholder="Username"
+                placeholderTextColor="#9299A8"
+                value={username}
+                onChangeText={setUsername}
+                autoCapitalize="none"
+                autoCorrect={false}
             />
 
             <TextInput
@@ -72,15 +143,26 @@ export default function RegisterScreen({ navigation }: Props) {
                 secureTextEntry
             />
 
-            <TouchableOpacity style={styles.button} onPress={handleRegister}>
-                <Text style={styles.buttonText}>Create Account</Text>
+            <TouchableOpacity
+                style={[
+                    styles.button,
+                    submitting && styles.disabledButton,
+                ]}
+                onPress={handleRegister}
+                disabled={submitting}
+            >
+                <Text style={styles.buttonText}>
+                    {submitting ? 'Registering...' : 'Create Account'}
+                </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
                 style={styles.link}
                 onPress={() => navigation.navigate('Login')}
             >
-                <Text style={styles.linkText}>Already have an account? Sign In</Text>
+                <Text style={styles.linkText}>
+                    Already have an account? Sign In
+                </Text>
             </TouchableOpacity>
         </View>
     );
@@ -125,6 +207,9 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         alignItems: 'center',
         marginTop: 8,
+    },
+    disabledButton: {
+        opacity: 0.6,
     },
     buttonText: {
         color: '#FFFFFF',
