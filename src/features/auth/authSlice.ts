@@ -1,8 +1,7 @@
-
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import * as Keychain from 'react-native-keychain';
 
-const TOKEN_SERVICE = 'scoreline-auth';
+export const TOKEN_SERVICE = 'scoreline-auth';
 
 export interface AuthUser {
     id: number;
@@ -57,7 +56,9 @@ export const loginUser = createAsyncThunk<
             const token = data.accessToken || data.token;
 
             if (!token) {
-                return rejectWithValue('Authentication token was not received.');
+                return rejectWithValue(
+                    'Authentication token was not received.',
+                );
             }
 
             await Keychain.setGenericPassword(
@@ -78,6 +79,26 @@ export const loginUser = createAsyncThunk<
         } catch {
             return rejectWithValue(
                 'Unable to connect. Please check your internet connection.',
+            );
+        }
+    },
+);
+
+// Removes the saved login token from secure device storage.
+export const logoutUser = createAsyncThunk<
+    void,
+    void,
+    { rejectValue: string }
+>(
+    'auth/logout',
+    async (_, { rejectWithValue }) => {
+        try {
+            await Keychain.resetGenericPassword({
+                service: TOKEN_SERVICE,
+            });
+        } catch {
+            return rejectWithValue(
+                'Could not securely clear the saved login. Please try again.',
             );
         }
     },
@@ -113,13 +134,22 @@ const authSlice = createSlice({
             .addCase(loginUser.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload || 'Login failed.';
+            })
+            .addCase(logoutUser.pending, (state) => {
+                state.error = null;
+            })
+            .addCase(logoutUser.fulfilled, (state) => {
+                state.token = null;
+                state.user = null;
+                state.error = null;
+            })
+            .addCase(logoutUser.rejected, (state, action) => {
+                state.error =
+                    action.payload || 'Unable to log out. Please try again.';
             });
     },
 });
 
-export const { setSession, logout, clearAuthError } =
-    authSlice.actions;
+export const { setSession, logout, clearAuthError } = authSlice.actions;
 
 export default authSlice.reducer;
-
-export { TOKEN_SERVICE };

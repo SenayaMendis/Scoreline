@@ -1,15 +1,18 @@
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { useAppSelector } from '../app/hooks';
-import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
-    createNativeStackNavigator,
-} from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+    createBottomTabNavigator,
+    type BottomTabNavigationOptions,
+} from '@react-navigation/bottom-tabs';
+import Feather from '@react-native-vector-icons/feather';
 
+import { useAppSelector } from '../app/hooks';
 import LoginScreen from '../features/auth/LoginScreen';
 import RegisterScreen from '../features/auth/RegisterScreen';
+import HomeScreen from '../features/sports/HomeScreen';
+import EventDetailsScreen from '../features/sports/EventDetailsScreen';
+import FavouritesScreen from '../features/favourites/FavouritesScreen';
 
 export type RootStackParamList = {
     Login: undefined;
@@ -26,35 +29,58 @@ export type TabParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
-function HomeScreen() {
-    return (
-        <View style={styles.screen}>
-            <Text style={styles.title}>Sports Home</Text>
-        </View>
-    );
+type TabIconProps = {
+    focused: boolean;
+    color: string;
+    size: number;
+};
+
+function HomeTabIcon({ color, size }: TabIconProps) {
+    return <Feather name="home" size={size} color={color} />;
 }
 
-function FavouritesScreen() {
-    return (
-        <View style={styles.screen}>
-            <Text style={styles.title}>Favourites</Text>
-        </View>
-    );
+function FavouritesTabIcon({ color, size }: TabIconProps) {
+    return <Feather name="heart" size={size} color={color} />;
 }
 
-function EventDetailsScreen() {
-    return (
-        <View style={styles.screen}>
-            <Text style={styles.title}>Event Details</Text>
-        </View>
-    );
-}
+const tabScreenOptions: BottomTabNavigationOptions = {
+    headerShown: false,
+    tabBarStyle: {
+        backgroundColor: '#1B2638',
+        borderTopColor: '#29364A',
+        height: 65,
+        paddingBottom: 8,
+        paddingTop: 8,
+    },
+    tabBarActiveTintColor: '#16C784',
+    tabBarInactiveTintColor: '#8793A5',
+    tabBarLabelStyle: {
+        fontSize: 11,
+        fontWeight: '600',
+    },
+};
+
+const homeScreenOptions = {
+    tabBarIcon: HomeTabIcon,
+};
+
+const favouritesScreenOptions = {
+    tabBarIcon: FavouritesTabIcon,
+};
 
 function MainTabs() {
     return (
-        <Tab.Navigator>
-            <Tab.Screen name="Home" component={HomeScreen} />
-            <Tab.Screen name="Favourites" component={FavouritesScreen} />
+        <Tab.Navigator screenOptions={tabScreenOptions}>
+            <Tab.Screen
+                name="Home"
+                component={HomeScreen}
+                options={homeScreenOptions}
+            />
+            <Tab.Screen
+                name="Favourites"
+                component={FavouritesScreen}
+                options={favouritesScreenOptions}
+            />
         </Tab.Navigator>
     );
 }
@@ -63,48 +89,44 @@ export default function RootNavigator() {
     const token = useAppSelector((state) => state.auth.token);
 
     return (
-        <NavigationContainer>
-            <Stack.Navigator>
-                {token ? (
-                    <>
-                        <Stack.Screen
-                            name="MainTabs"
-                            component={MainTabs}
-                            options={{ headerShown: false }}
-                        />
-                        <Stack.Screen
-                            name="EventDetails"
-                            component={EventDetailsScreen}
-                            options={{ title: 'Event Details' }}
-                        />
-                    </>
-                ) : (
-                    <>
-                        <Stack.Screen
-                            name="Login"
-                            component={LoginScreen}
-                            options={{ headerShown: false }}
-                        />
-                        <Stack.Screen
-                            name="Register"
-                            component={RegisterScreen}
-                            options={{ title: 'Create Account' }}
-                        />
-                    </>
-                )}
-            </Stack.Navigator>
-        </NavigationContainer>
+        <Stack.Navigator
+            screenOptions={{
+                headerStyle: { backgroundColor: '#1B2638' },
+                headerTintColor: '#FFFFFF',
+                headerTitleStyle: { fontWeight: 'bold' },
+                contentStyle: { backgroundColor: '#101827' },
+            }}
+        >
+            {token ? (
+                <>
+                    <Stack.Screen
+                        name="MainTabs"
+                        component={MainTabs}
+                        options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                        name="EventDetails"
+                        component={EventDetailsScreen}
+                        options={{ title: 'Match Details' }}
+                    />
+                </>
+            ) : (
+                <>
+                    <Stack.Screen
+                        name="Login"
+                        component={LoginScreen}
+                        options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                        name="Register"
+                        component={RegisterScreen}
+                        options={{
+                            title: 'Create Account',
+                            headerBackTitle: 'Back',
+                        }}
+                    />
+                </>
+            )}
+        </Stack.Navigator>
     );
 }
-
-const styles = StyleSheet.create({
-    screen: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: 'bold',
-    },
-});
